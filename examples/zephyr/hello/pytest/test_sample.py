@@ -6,7 +6,6 @@ import trio
 LOGGER = logging.getLogger(__name__)
 
 LOG_FETCH_POLLING_LIMIT = datetime.timedelta(seconds=60)
-LOG_EXPECTED_COUNT = 5 # we expect 4 hello messages plus client connection log
 
 pytestmark = pytest.mark.anyio
 
@@ -32,6 +31,7 @@ async def test_hello(shell, device, wifi_ssid, wifi_psk):
 
     # Fetch logs
 
+    expected = {f"Sending hello! {i}" for i in range(3)}
     log_fetch_start = datetime.datetime.now(datetime.UTC)
 
     while True:
@@ -45,30 +45,20 @@ async def test_hello(shell, device, wifi_ssid, wifi_psk):
             }
         )
 
-        if len(logs) >= LOG_EXPECTED_COUNT:
+        missing = expected - {m.message for m in logs}
+        if not missing:
             break
 
-        assert (
-            LOG_FETCH_POLLING_LIMIT
-            > datetime.datetime.now(datetime.UTC) - log_fetch_start
-        )
+        elapsed = datetime.datetime.now(datetime.UTC) - log_fetch_start
+        if elapsed >= LOG_FETCH_POLLING_LIMIT:
+            break
 
         await trio.sleep(1)
 
     # Test logs received from server
 
-    LOGGER.info("Searching log messages from end to start:")
-    test_idx = 2
-    test_hits = 0
-    for m in reversed(logs):
+    LOGGER.info("Log messages on server:")
+    for m in logs:
+        LOGGER.info(m.message)
 
-        if m.message == f"Sending hello! {test_idx}":
-            LOGGER.info("### MATCH FOUND! ---> {0}".format(m.message))
-            test_hits += 1
-            test_idx -= 1
-            if test_idx < 0:
-                break
-        else:
-            LOGGER.info(m.message)
-
-    assert test_hits == 3, 'Unable to find all Hello messages on server'
+    assert not missing, f"Missing on server: {sorted(missing)}"
