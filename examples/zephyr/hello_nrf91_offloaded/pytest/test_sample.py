@@ -62,6 +62,8 @@ async def test_hello(shell, device, build_conf):
         duration = datetime.datetime.now(datetime.UTC) - log_fetch_start
         assert (LOG_FETCH_POLLING_LIMIT > duration)
 
+        await trio.sleep(1)
+
     # Test logs received from server
 
     LOGGER.info("Searching log messages from end to start:")
