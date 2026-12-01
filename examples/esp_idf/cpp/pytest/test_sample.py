@@ -1,11 +1,11 @@
 import logging
 import pytest
 import datetime
-import re
 import trio
 
+LOGGER = logging.getLogger(__name__)
+
 LOG_FETCH_POLLING_LIMIT = datetime.timedelta(seconds=60)
-LOG_EXPECTED_COUNT = 2
 
 pytestmark = pytest.mark.anyio
 
@@ -20,6 +20,7 @@ async def test_hello(board, device):
 
     # Fetch logs
 
+    expected = "Hello, Golioth 1!"
     log_fetch_start = datetime.datetime.now(datetime.UTC)
 
     while True:
@@ -33,17 +34,19 @@ async def test_hello(board, device):
             }
         )
 
-        if len(logs) >= LOG_EXPECTED_COUNT:
+        count = [m.message for m in logs].count(expected)
+        if count:
             break
 
-        assert (
-            LOG_FETCH_POLLING_LIMIT
-            > datetime.datetime.now(datetime.UTC) - log_fetch_start
-        )
+        elapsed = datetime.datetime.now(datetime.UTC) - log_fetch_start
+        if elapsed >= LOG_FETCH_POLLING_LIMIT:
+            break
 
         await trio.sleep(1)
 
     # Test logs received from server
-    r = re.compile(".*Hello, Golioth 1!")
-    matching_log = list(filter(r.match, [str(l) for l in logs]))
-    assert len(matching_log) == 1
+    LOGGER.info("Log messages on server:")
+    for m in logs:
+        LOGGER.info(m.message)
+
+    assert count == 1, f"{expected!r} found {count} times on server, expected once"
