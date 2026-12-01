@@ -143,7 +143,7 @@ void test_multi_block_upload(struct golioth_client *client)
                                                     bu_data_len,
                                                     is_last,
                                                     on_multi_block,
-                                                    (void *) block_idx);
+                                                    (void *) (uintptr_t) block_idx);
 
         if (status)
         {
